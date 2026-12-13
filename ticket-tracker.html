@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticket Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme:light;
+    /* paper + ink */
+    --paper:#f7f3ea; --paper-2:#efe8d8; --card:#fbf8f1; --input:#fffdf7;
+    --ink:#2f2f33; --ink-soft:#5c5a57; --rule:#d9d0bd; --rule-blue:rgba(70,110,170,.16); --margin-red:rgba(192,57,43,.35);
+    --text:var(--ink); --muted:var(--ink-soft); --line:var(--rule);
+    --accent:var(--ink); --accent-text:var(--paper); --danger:#c0392b;
+    --shadow:0 10px 30px rgba(60,50,30,.25), 0 1px 0 rgba(0,0,0,.04);
+    --card-shadow:0 1px 1px rgba(60,50,30,.08), 0 3px 10px rgba(60,50,30,.08);
+    /* deployment inks */
+    --c-Pending:#c0392b; --c-Stg:#2e7d32; --c-Dev:#1f4e9c; --c-QA:#6a3d9a; --c-Prod:#e0b100;
+    --hand:"Kalam","Bradley Hand","Segoe Print","Comic Neue",cursive;
+    --title-hand:"Caveat","Bradley Hand","Segoe Print",cursive;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;min-height:100vh;color:var(--ink);
+    font:16px/1.55 var(--hand);
+    background-color:var(--paper);
+    background-image:
+      radial-gradient(rgba(120,100,60,.06) 1px,transparent 1.2px),
+      radial-gradient(rgba(120,100,60,.04) 1px,transparent 1.2px);
+    background-size:7px 7px,11px 11px;
+    background-position:0 0,3px 5px;
+  }
+  header{display:flex;align-items:center;gap:12px;padding:16px 24px;background:var(--paper-2);border-bottom:2px solid var(--ink);box-shadow:0 2px 0 var(--rule);position:sticky;top:0;z-index:5}
+  header h1{font:700 32px/1 var(--title-hand);margin:0;flex:1;letter-spacing:.01em}
+  header h1::after{content:"";display:block;width:150px;height:3px;margin-top:4px;background:var(--ink);border-radius:2px 40% 3px 60%;opacity:.8}
+  main{max-width:900px;margin:28px auto;padding:0 16px}
+  button{font:inherit;color:inherit;cursor:pointer}
+  .icon-btn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:9px 7px 10px 6px;border:1.5px solid var(--ink);background:var(--card);transition:transform .1s,background .1s}
+  .icon-btn:hover:not(:disabled){background:var(--paper-2);transform:rotate(-2deg)}
+  .icon-btn:disabled{opacity:.3;cursor:not-allowed}
+  .icon-btn.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  .icon-btn.primary:hover:not(:disabled){background:#1f1f22}
+  .icon-btn.danger:hover:not(:disabled){color:var(--danger);border-color:var(--danger)}
+  .text-btn{padding:7px 14px;border-radius:8px 10px 7px 11px;border:1.5px solid var(--ink);background:var(--card);font-size:15px}
+  .text-btn:hover{background:var(--paper-2)}
+  svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+  /* Ticket rows: paper cards */
+  .ticket{--st:var(--ink);position:relative;background:var(--card);border:1px solid var(--rule);border-radius:3px 6px 4px 5px;margin-bottom:14px;box-shadow:var(--card-shadow)}
+  .ticket::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--st);border-radius:3px 0 0 3px;opacity:.85}
+  .st-Pending{--st:var(--c-Pending)}.st-Stg{--st:var(--c-Stg)}.st-Dev{--st:var(--c-Dev)}.st-QA{--st:var(--c-QA)}.st-Prod{--st:var(--c-Prod)}
+  .ticket-head{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 18px}
+  .toggle{flex:1;display:flex;align-items:center;gap:10px;background:none;border:0;text-align:left;padding:4px;min-width:0}
+  .chev{transition:transform .15s;flex:none}
+  .ticket.open .chev{transform:rotate(90deg)}
+  .sid{font-weight:700;flex:none;text-decoration:underline;text-decoration-color:var(--st);text-decoration-thickness:2px;text-underline-offset:4px}
+  .title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px}
+  .meta{color:var(--muted);font-size:14px;flex:none}
+  .pending-count{color:var(--c-Pending);font-size:14px;font-weight:700;flex:none}
+  .ticket-head .branch{flex:0 1 auto;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* deployment badge = ink stamp */
+  .badge{font-size:13px;font-weight:700;padding:1px 10px;border-radius:6px 9px 5px 8px;flex:none;border:2px solid currentColor;text-transform:uppercase;letter-spacing:.06em;transform:rotate(-3deg);background:var(--card)}
+  .b-Pending{color:var(--c-Pending)}.b-Stg{color:var(--c-Stg)}.b-Dev{color:var(--c-Dev)}.b-QA{color:var(--c-QA)}
+  .b-Prod{color:var(--ink);border-color:#b38f00;background:linear-gradient(100deg,rgba(255,214,10,.15),rgba(255,214,10,.75) 12%,rgba(255,214,10,.6) 88%,rgba(255,214,10,.2))}
+  .ticket.locked{background:#f3efe4}
+  .ticket-body{display:none;padding:8px 18px 16px 48px;border-top:1.5px dashed var(--rule);
+    background-image:linear-gradient(90deg,transparent 34px,var(--margin-red) 34px,var(--margin-red) 35px,transparent 35px),repeating-linear-gradient(transparent 0 25px,var(--rule-blue) 25px 26px);
+    background-position:0 0,0 6px}
+  .ticket.open .ticket-body{display:block}
+  .ticket-body h4{margin:12px 0 2px;font:700 21px/1.2 var(--title-hand);color:var(--ink)}
+  .ticket-body p{margin:0;white-space:pre-wrap}
+  .task-list{list-style:none;margin:0;padding:0}
+  .task-list > li{padding:3px 0}
+  .task-line{display:flex;align-items:center;gap:10px}
+  .dot{width:14px;height:14px;border-radius:3px;flex:none;border:2px solid var(--ink);position:relative}
+  .dot.Pending{border-color:var(--c-Pending)}
+  .dot.Done::after{content:"";position:absolute;left:3px;top:-2px;width:5px;height:10px;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(40deg)}
+  .task-line .st{margin-left:auto;color:var(--ink-soft)}
+  .task-list > li:not(.done) > .task-line .st{color:var(--c-Pending)}
+  .task-list > li.done > .task-line .tx{text-decoration:line-through;text-decoration-thickness:2px;color:var(--muted)}
+  .env,.st,.ttype{font-size:12px;font-weight:700;padding:0 7px;border-radius:5px 7px 4px 6px;border:1.5px solid currentColor;flex:none;line-height:1.55}
+  .ttype{color:var(--ink-soft)}
+  .ttype.t-Bug{color:var(--c-Pending)}
+  .env-Local{color:var(--ink)}.env-STG{color:var(--c-Stg)}.env-DEV{color:var(--c-Dev)}.env-QA{color:var(--c-QA)}
+  .doubt-list{list-style:none;margin:0;padding:0}
+  .doubt-list li{display:flex;align-items:center;gap:8px;padding:1px 0;font-size:15px}
+  .doubt-list .q{font:700 18px/1 var(--title-hand);color:var(--c-QA);flex:none}
+  .doubt-list .dtx{min-width:0}
+  .doubt-list .who{color:var(--muted);font-size:14px;flex:none}
+  .doubt-list .st{margin-left:auto;color:var(--c-Pending)}
+  .doubt-list li.done .st{color:var(--ink-soft)}
+  .doubt-list li.done .dtx{text-decoration:line-through;color:var(--muted)}
+  .empty{text-align:center;color:var(--muted);padding:60px 0;font-size:18px}
+  code{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--c-Dev);background:none;padding:0 2px;border-bottom:1.5px solid var(--c-Dev)}
+
+  /* Panel: a sheet of paper */
+  .overlay{position:fixed;inset:0;background:rgba(40,36,30,.35);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+  .overlay.show{opacity:1;pointer-events:auto}
+  .panel{position:fixed;top:0;right:0;height:100%;width:min(520px,100%);background-color:var(--card);
+    background-image:linear-gradient(90deg,transparent 26px,var(--margin-red) 26px,var(--margin-red) 27px,transparent 27px);
+    box-shadow:var(--shadow);border-left:1px solid var(--rule);transform:translateX(100%);transition:transform .22s ease;z-index:21;display:flex;flex-direction:column}
+  .panel.show{transform:none}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 12px 40px;border-bottom:2px solid var(--ink)}
+  .panel-head h2{margin:0;font:700 28px/1.1 var(--title-hand)}
+  form{display:flex;flex-direction:column;flex:1;min-height:0}
+  .panel-body{flex:1;overflow:auto;padding:18px 20px 18px 40px}
+  .panel-foot{display:flex;gap:10px;justify-content:flex-end;padding:14px 20px;border-top:1.5px dashed var(--rule)}
+  label.lbl,.lbl{display:block;font:700 21px/1.2 var(--title-hand);margin:0 0 4px}
+  .field{margin-bottom:18px}
+  input[type=text],textarea{width:100%;padding:6px 4px;border:0;border-bottom:1.5px solid var(--ink-soft);border-radius:0;background:transparent;color:var(--ink);font:inherit;font-size:16px}
+  textarea{border:1.5px solid var(--rule);border-radius:4px;padding:6px 10px;background:var(--input) repeating-linear-gradient(transparent 0 24px,var(--rule-blue) 24px 25px);background-attachment:local;line-height:25px}
+  input[type=text]::placeholder,textarea::placeholder{color:#a39c8e}
+  input[type=text]:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink);box-shadow:0 2px 0 -0.5px var(--ink)}
+  textarea{resize:vertical;min-height:84px}
+  .row-between{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+  .row-between .lbl{margin:0}
+  .task-row{border:1px solid var(--rule);border-left:4px solid var(--c-Pending);border-radius:3px 5px 4px 3px;padding:8px 10px;margin-bottom:10px;background:var(--input);box-shadow:var(--card-shadow)}
+  .task-row.done{border-left-color:var(--ink)}
+  .task-row .top{display:flex;gap:8px;margin-bottom:6px}
+  .radios{display:flex;flex-wrap:wrap;gap:6px 16px}
+  .radios label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:15px}
+  .radios input{accent-color:var(--ink)}
+  .radios label.disabled{opacity:.4;cursor:not-allowed;text-decoration:line-through}
+  .task-row .bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .env-pick{display:inline-flex;align-items:center;gap:6px;font-size:15px;color:var(--muted)}
+  .doubt-row{display:grid;grid-template-columns:1fr auto;gap:4px 8px;padding:8px 10px;margin-bottom:10px;border:1px solid var(--rule);border-left:4px solid var(--c-Pending);border-radius:3px 5px 4px 3px;background:var(--input);box-shadow:var(--card-shadow)}
+  .doubt-row.done{border-left-color:var(--ink)}
+  .doubt-row .fields{display:flex;flex-direction:column;gap:2px}
+  .doubt-row input[type=text]{font-size:15px;padding:3px 2px}
+  .doubt-row .radios label{font-size:14px}
+  .no-doubts{font-size:14px;color:var(--muted)}
+  .task-picks{display:inline-flex;flex-wrap:wrap;gap:6px 14px}
+  .env-pick select{font:inherit;font-size:15px;padding:2px 6px;border:1.5px solid var(--ink-soft);border-radius:6px 8px 5px 7px;background:var(--input);color:var(--ink)}
+  .hint{font-size:14px;color:var(--muted);margin-top:6px}
+  .hint.warn{color:var(--danger)}
+  .no-tasks{font-size:15px;color:var(--muted);padding:6px 0}
+  .primary-btn{padding:8px 20px;border-radius:8px 11px 7px 10px;border:2px solid var(--ink);background:var(--ink);color:var(--paper);font-weight:700;font-size:16px}
+  .primary-btn:hover{background:#1f1f22;transform:rotate(-1deg)}
+  .err{color:var(--danger);font-size:14px;margin-top:4px;display:none}
+  .err.show{display:block}
+  .file-status{font-size:15px;color:var(--muted);white-space:nowrap}
+  .file-status.unsaved{color:var(--danger)}
+  #saveFileBtn[hidden]{display:none}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Ticket Tracker</h1>
+  <span class="file-status" id="fileStatus" role="status"></span>
+  <button class="text-btn" id="saveFileBtn" type="button" title="Write all tickets into this HTML file" hidden>Save to file</button>
+  <button class="icon-btn primary" id="addBtn" title="Add new ticket" aria-label="Add new ticket">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+</header>
+
+<main>
+  <div id="list"></div>
+</main>
+
+<div class="overlay" id="overlay"></div>
+
+<aside class="panel" id="panel" aria-hidden="true" role="dialog" aria-labelledby="panelTitle">
+  <div class="panel-head">
+    <h2 id="panelTitle">New ticket</h2>
+    <button class="icon-btn" id="closeBtn" type="button" title="Close" aria-label="Close">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <form id="form" novalidate>
+    <div class="panel-body">
+      <div class="field">
+        <label class="lbl" for="storyId">Story ID</label>
+        <input type="text" id="storyId" autocomplete="off" placeholder="e.g. PROJ-123">
+        <div class="err" id="storyErr"></div>
+      </div>
+      <div class="field">
+        <label class="lbl" for="titleIn">Title</label>
+        <input type="text" id="titleIn" autocomplete="off" placeholder="Short summary">
+        <div class="err" id="titleErr">Title is required.</div>
+      </div>
+      <div class="field">
+        <label class="lbl" for="desc">Description</label>
+        <textarea id="desc" placeholder="What needs to be done?"></textarea>
+      </div>
+      <div class="field">
+        <div class="row-between">
+          <span class="lbl">Tasks</span>
+          <button type="button" class="icon-btn" id="addTaskBtn" title="Add task" aria-label="Add task">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+        <div id="tasks"></div>
+      </div>
+      <div class="field">
+        <div class="row-between">
+          <span class="lbl">Doubts</span>
+          <button type="button" class="icon-btn" id="addDoubtBtn" title="Add doubt" aria-label="Add doubt">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+        <div id="doubts"></div>
+      </div>
+      <div class="field">
+        <label class="lbl" for="branch">Branch ID</label>
+        <input type="text" id="branch" autocomplete="off" placeholder="e.g. feature/proj-123-login">
+      </div>
+      <div class="field">
+        <span class="lbl">Deployment Status</span>
+        <div class="radios" id="deploy"></div>
+        <div class="hint" id="prodBlockedHint" style="display:none"></div>
+        <div class="hint warn" id="prodHint" style="display:none">Saving as Prod will lock this ticket. It can no longer be edited.</div>
+      </div>
+    </div>
+    <div class="panel-foot">
+      <button type="button" class="text-btn" id="cancelBtn">Cancel</button>
+      <button type="submit" class="primary-btn" id="saveBtn">Save ticket</button>
+    </div>
+  </form>
+</aside>
+
+<!-- Ticket data. The app rewrites the contents of this block when you save. -->
+<script id="ticket-data" type="application/json">
+[
+  {
+    "id": "mxmdgt4wztbz7",
+    "storyId": "213213",
+    "title": "4 pillars",
+    "description": "create 4 pillar ccp run copilot",
+    "tasks": [
+      {
+        "id": "mxmdetzym3rhl",
+        "text": "Base development",
+        "status": "Done",
+        "type": "Pending Work",
+        "env": "Local"
+      },
+      {
+        "id": "mxmdfr8im1bw9",
+        "text": "validation change request",
+        "status": "Pending",
+        "type": "Pending Work",
+        "env": "Local"
+      }
+    ],
+    "branch": "213213",
+    "deployment": "Stg",
+    "doubts": [
+      {
+        "id": "mxmdystcmuxco",
+        "text": "how to approach this?",
+        "who": "Rishi",
+        "status": "Done"
+      },
+      {
+        "id": "mxmdz7iirr7pd",
+        "text": "which color is it?",
+        "who": "Richa",
+        "status": "Done"
+      }
+    ]
+  }
+]
+</script>
+
+<script>
+(function(){
+  // Copy of this page as it was when opened (before any rendering), used to
+  // rebuild the file when the browser can't read it back from disk.
+  const PAGE_SNAPSHOT = '<!doctype html>\n' + document.documentElement.outerHTML;
+  const DATA_OPEN = '<script id="ticket-data" ' + 'type="application/json">';
+  const DATA_CLOSE = '<' + '/script>';
+  const LEGACY_STORE_KEY = 'ticket-tracker.v1'; // read once to migrate old tickets, never written
+  const DEPLOY = ['Pending','Stg','Dev','QA','Prod'];
+  const TASK_ENVS = ['Local','STG','DEV','QA'];
+  const taskEnv = k => TASK_ENVS.includes(k.env) ? k.env : 'Local';
+  // Doubts belong to the ticket. Older saves kept them on tasks; those are picked up too.
+  const ticketDoubts = t => (Array.isArray(t.doubts) ? t.doubts : [])
+    .concat(...(t.tasks || []).map(k => Array.isArray(k.doubts) ? k.doubts : []));
+  const doubtsHtml = t => {
+    const ds = ticketDoubts(t);
+    if(!ds.length) return '<p class="meta">No doubts.</p>';
+    return '<ul class="doubt-list">' + ds.map(d =>
+      `<li class="${d.status === 'Done' ? 'done' : ''}"><span class="q">?</span><span class="dtx">${esc(d.text)}</span>${d.who ? `<span class="who">with ${esc(d.who)}</span>` : ''}<span class="st">${d.status === 'Done' ? 'Done' : 'Pending'}</span></li>`
+    ).join('') + '</ul>';
+  };
+  const TASK_TYPES = ['Pending Work','Change of Requirement','New Requirement','Bug','Other'];
+  const taskType = k => TASK_TYPES.includes(k.type) ? k.type : 'Pending Work';
+  const $ = id => document.getElementById(id);
+
+  let tickets = load();
+  let expanded = new Set();
+  let editingId = null;     // null = adding
+  let draftTasks = [];
+  let draftDoubts = [];
+  let initialDeploy = 'Pending'; // deployment the panel opened with (never Prod)
+
+  /* ---------- storage ---------- */
+  let fileHandle = null;   // handle to ticket-tracker.html, kept for this page session only
+  let dirty = false;
+  let saving = null;
+  let migratedFromBrowser = false;
+
+  /* ---------- storage: tickets live inside this HTML file ---------- */
+  function load(){
+    try{
+      const v = JSON.parse($('ticket-data').textContent);
+      if(Array.isArray(v) && v.length) return v;
+    }catch(e){}
+    // One-time migration: tickets created by older versions lived in localStorage.
+    try{
+      const old = JSON.parse(window.localStorage.getItem(LEGACY_STORE_KEY));
+      if(Array.isArray(old) && old.length){ migratedFromBrowser = true; return old; }
+    }catch(e){}
+    return [];
+  }
+
+  function serializeTickets(){
+    // Escape "<" so ticket text can never close the data <script> block.
+    return JSON.stringify(tickets, null, 2).replace(/</g, '\\u003c');
+  }
+  function withData(html){
+    const start = html.indexOf(DATA_OPEN);
+    const end = start < 0 ? -1 : html.indexOf(DATA_CLOSE, start);
+    if(start < 0 || end < 0) throw new Error('This file has no ticket data block.');
+    return html.slice(0, start + DATA_OPEN.length) + '\n' + serializeTickets() + '\n' + html.slice(end);
+  }
+
+  function setStatus(){
+    const st = $('fileStatus');
+    if(saving){ st.textContent = 'Saving…'; st.className = 'file-status'; }
+    else if(dirty){ st.textContent = 'Unsaved changes'; st.className = 'file-status unsaved'; }
+    else { st.textContent = fileHandle ? 'Saved to file' : ''; st.className = 'file-status'; }
+    $('saveFileBtn').hidden = !dirty || !!saving;
+  }
+
+  async function pickThisFile(){
+    const [h] = await window.showOpenFilePicker({
+      id: 'ticket-tracker',
+      types: [{ description: 'Ticket Tracker page', accept: { 'text/html': ['.html', '.htm'] } }]
+    });
+    const text = await (await h.getFile()).text();
+    if(text.indexOf(DATA_OPEN) < 0) throw new Error('That file is not a Ticket Tracker page. Pick ticket-tracker.html.');
+    if(await h.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('Permission to write the file was not granted.');
+    return h;
+  }
+
+  async function writeToFile(){
+    if(!fileHandle) fileHandle = await pickThisFile();
+    const current = await (await fileHandle.getFile()).text();
+    const out = withData(current);
+    const w = await fileHandle.createWritable();
+    await w.write(out);
+    await w.close();
+  }
+
+  function downloadCopy(){
+    const blob = new Blob([withData(PAGE_SNAPSHOT)], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'ticket-tracker.html';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    alert('Your browser cannot write to files directly, so an updated ticket-tracker.html was downloaded. Replace your current file with it to keep these tickets.');
+  }
+
+  async function save(){
+    dirty = true;
+    if(saving) return saving.then(save);
+    saving = (async () => {
+      setStatus();
+      try{
+        if('showOpenFilePicker' in window) await writeToFile();
+        else downloadCopy();
+        dirty = false;
+        if(migratedFromBrowser){
+          try{ window.localStorage.removeItem(LEGACY_STORE_KEY); }catch(e){}
+          migratedFromBrowser = false;
+        }
+      }catch(err){
+        if(err && err.name !== 'AbortError'){
+          alert('Could not save to the file: ' + (err.message || err));
+          if(err.name === 'NotFoundError' || err.name === 'NotAllowedError') fileHandle = null;
+        }
+      }finally{
+        saving = null;
+        setStatus();
+      }
+    })();
+    return saving;
+  }
+
+  $('saveFileBtn').addEventListener('click', () => save());
+  window.addEventListener('beforeunload', e => {
+    if(dirty || saving){ e.preventDefault(); e.returnValue = ''; }
+  });
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  /* ---------- list rendering ---------- */
+  const chevSvg = '<svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+  const editSvg = '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>';
+  const delSvg  = '<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
+
+  function render(){
+    const list = $('list');
+    if(!tickets.length){
+      list.innerHTML = '<div class="empty">No tickets yet. Click the <b>+</b> button to add one.</div>';
+      return;
+    }
+    list.innerHTML = tickets.map(t => {
+      const locked = t.deployment === 'Prod';
+      const open = expanded.has(t.id);
+      const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+      const pendingTasks = t.tasks.filter(x => x.status !== 'Done').length;
+      const openDoubts = ticketDoubts(t).filter(d => d.status !== 'Done').length;
+      const pendingText = [
+        pendingTasks ? plural(pendingTasks, 'pending task') : '',
+        openDoubts ? plural(openDoubts, 'open doubt') : ''
+      ].filter(Boolean).join(' · ');
+      const tasksHtml = t.tasks.length
+        ? '<ul class="task-list">' + t.tasks.map(k =>
+            `<li class="${k.status === 'Done' ? 'done' : ''}"><div class="task-line"><span class="dot ${k.status}"></span><span class="tx">${esc(k.text) || '<i>(untitled)</i>'}</span><span class="st">${k.status}</span><span class="ttype t-${taskType(k).replace(/ /g, '-')}" title="Type">${taskType(k)}</span><span class="env env-${taskEnv(k)}" title="Environment">${taskEnv(k)}</span></div></li>`
+          ).join('') + '</ul>'
+        : '<p class="meta">No tasks.</p>';
+      return `
+      <article class="ticket st-${t.deployment} ${open ? 'open' : ''} ${locked ? 'locked' : ''}" data-id="${t.id}">
+        <div class="ticket-head">
+          <button class="toggle" data-act="toggle" aria-expanded="${open}">
+            ${chevSvg}
+            <span class="sid">${esc(t.storyId)}</span>
+            <span class="title">${esc(t.title)}</span>
+          </button>
+          ${pendingText ? `<span class="pending-count">${pendingText}</span>` : ''}
+          ${t.branch ? `<code class="branch" title="Branch: ${esc(t.branch)}">${esc(t.branch)}</code>` : ''}
+          <span class="badge b-${t.deployment}">${t.deployment}</span>
+          <button class="icon-btn" data-act="edit" title="${locked ? 'Locked (deployed to Prod)' : 'Edit'}" aria-label="Edit" ${locked ? 'disabled' : ''}>${editSvg}</button>
+          <button class="icon-btn danger" data-act="delete" title="Delete" aria-label="Delete">${delSvg}</button>
+        </div>
+        <div class="ticket-body">
+          <h4>Description</h4>
+          <p>${t.description ? esc(t.description) : '<span class="meta">No description.</span>'}</p>
+          <h4>Tasks</h4>
+          ${tasksHtml}
+          <h4>Doubts</h4>
+          ${doubtsHtml(t)}
+        </div>
+      </article>`;
+    }).join('');
+  }
+
+  $('list').addEventListener('click', e => {
+    const btn = e.target.closest('[data-act]');
+    if(!btn || btn.disabled) return;
+    const id = btn.closest('.ticket').dataset.id;
+    const act = btn.dataset.act;
+    if(act === 'toggle'){
+      expanded.has(id) ? expanded.delete(id) : expanded.add(id);
+      render();
+    } else if(act === 'edit'){
+      openPanel(id);
+    } else if(act === 'delete'){
+      const t = tickets.find(x => x.id === id);
+      if(confirm('Delete ticket ' + t.storyId + '?')){
+        tickets = tickets.filter(x => x.id !== id);
+        expanded.delete(id);
+        save(); render();
+      }
+    }
+  });
+
+  /* ---------- panel ---------- */
+  function buildDeployRadios(selected){
+    $('deploy').innerHTML = DEPLOY.map(d =>
+      `<label><input type="radio" name="deployment" value="${d}" ${d === selected ? 'checked' : ''}> ${d}</label>`
+    ).join('');
+    updateProdAvailability();
+  }
+  function updateProdHint(){
+    const v = (document.querySelector('input[name="deployment"]:checked') || {}).value;
+    $('prodHint').style.display = v === 'Prod' ? 'block' : 'none';
+  }
+  // Tasks with empty text are dropped on save, so they don't count.
+  const pendingDraftCount = () => draftTasks.filter(t => t.text.trim() && t.status === 'Pending').length;
+  function updateProdAvailability(){
+    const prod = document.querySelector('input[name="deployment"][value="Prod"]');
+    if(!prod) return;
+    const pending = pendingDraftCount();
+    prod.disabled = pending > 0;
+    prod.parentElement.classList.toggle('disabled', pending > 0);
+    prod.parentElement.title = pending > 0 ? 'Finish all tasks before deploying to Prod' : '';
+    if(pending > 0 && prod.checked){
+      const back = document.querySelector(`input[name="deployment"][value="${initialDeploy}"]`);
+      if(back) back.checked = true;
+    }
+    const hint = $('prodBlockedHint');
+    hint.textContent = pending > 0 ? 'Prod is unavailable while ' + pending + ' task' + (pending === 1 ? ' is' : 's are') + ' pending.' : '';
+    hint.style.display = pending > 0 ? 'block' : 'none';
+    updateProdHint();
+  }
+  $('deploy').addEventListener('change', updateProdHint);
+
+  function renderDraftDoubts(focusLast){
+    const box = $('doubts');
+    if(!draftDoubts.length){
+      box.innerHTML = '<div class="no-tasks">No doubts. Use the + to add one.</div>';
+      return;
+    }
+    box.innerHTML = draftDoubts.map((d, j) => `
+      <div class="doubt-row ${d.status === 'Done' ? 'done' : ''}" data-d="${j}">
+        <div class="fields">
+          <input type="text" class="doubt-text" placeholder="Doubt description" value="${esc(d.text)}" aria-label="Doubt ${j+1} description">
+          <input type="text" class="doubt-who" placeholder="With who?" value="${esc(d.who)}" aria-label="Doubt ${j+1} with who">
+          <div class="radios">
+            <label><input type="radio" class="doubt-status" name="doubt-status-${d.id}" value="Pending" ${d.status !== 'Done' ? 'checked' : ''}> Pending</label>
+            <label><input type="radio" class="doubt-status" name="doubt-status-${d.id}" value="Done" ${d.status === 'Done' ? 'checked' : ''}> Done</label>
+          </div>
+        </div>
+        <button type="button" class="icon-btn danger" data-rmd="${j}" title="Remove doubt" aria-label="Remove doubt">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>`).join('');
+    if(focusLast){
+      const inputs = box.querySelectorAll('.doubt-text');
+      inputs[inputs.length - 1].focus();
+    }
+  }
+  $('doubts').addEventListener('input', e => {
+    const row = e.target.closest('.doubt-row');
+    if(!row) return;
+    const d = draftDoubts[+row.dataset.d];
+    if(e.target.classList.contains('doubt-text')) d.text = e.target.value;
+    else if(e.target.classList.contains('doubt-who')) d.who = e.target.value;
+  });
+  $('doubts').addEventListener('change', e => {
+    if(!e.target.classList.contains('doubt-status')) return;
+    const row = e.target.closest('.doubt-row');
+    draftDoubts[+row.dataset.d].status = e.target.value;
+    row.classList.toggle('done', e.target.value === 'Done');
+  });
+  $('doubts').addEventListener('click', e => {
+    const rm = e.target.closest('[data-rmd]');
+    if(rm){ draftDoubts.splice(+rm.dataset.rmd, 1); renderDraftDoubts(false); }
+  });
+  $('addDoubtBtn').addEventListener('click', () => {
+    draftDoubts.push({ id: uid(), text: '', who: '', status: 'Pending' });
+    renderDraftDoubts(true);
+  });
+
+  function renderDraftTasks(focusLast){
+    const box = $('tasks');
+    updateProdAvailability();
+    if(!draftTasks.length){
+      box.innerHTML = '<div class="no-tasks">No tasks yet. Use the + to add one.</div>';
+      return;
+    }
+    box.innerHTML = draftTasks.map((t, i) => `
+      <div class="task-row ${t.status === 'Done' ? 'done' : ''}" data-i="${i}">
+        <div class="top">
+          <input type="text" class="task-text" placeholder="Task description" value="${esc(t.text)}" aria-label="Task ${i+1} description">
+          <button type="button" class="icon-btn danger" data-rm="${i}" title="Remove task" aria-label="Remove task">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="bottom">
+          <div class="radios">
+            <label><input type="radio" class="task-status" name="task-status-${t.id}" value="Pending" ${t.status === 'Pending' ? 'checked' : ''}> Pending</label>
+            <label><input type="radio" class="task-status" name="task-status-${t.id}" value="Done" ${t.status === 'Done' ? 'checked' : ''}> Done</label>
+          </div>
+          <div class="task-picks">
+            <label class="env-pick">Type
+              <select class="task-type" aria-label="Task ${i+1} type">
+                ${TASK_TYPES.map(v => `<option value="${v}" ${v === t.type ? 'selected' : ''}>${v}</option>`).join('')}
+              </select>
+            </label>
+            <label class="env-pick">Env
+              <select class="task-env" aria-label="Task ${i+1} environment">
+                ${TASK_ENVS.map(v => `<option value="${v}" ${v === t.env ? 'selected' : ''}>${v}</option>`).join('')}
+              </select>
+            </label>
+          </div>
+        </div>
+      </div>`).join('');
+    if(focusLast){
+      const inputs = box.querySelectorAll('.task-text');
+      inputs[inputs.length - 1].focus();
+    }
+  }
+
+  $('tasks').addEventListener('input', e => {
+    if(e.target.classList.contains('task-text')){
+      draftTasks[+e.target.closest('.task-row').dataset.i].text = e.target.value;
+      updateProdAvailability();
+    }
+  });
+  $('tasks').addEventListener('change', e => {
+    const task = draftTasks[+e.target.closest('.task-row').dataset.i];
+    if(e.target.classList.contains('task-status')){
+      task.status = e.target.value;
+      e.target.closest('.task-row').classList.toggle('done', task.status === 'Done');
+      updateProdAvailability();
+    } else if(e.target.classList.contains('task-type')){
+      task.type = e.target.value;
+    } else if(e.target.classList.contains('task-env')){
+      task.env = e.target.value;
+    }
+  });
+  $('tasks').addEventListener('click', e => {
+    const rm = e.target.closest('[data-rm]');
+    if(rm){ draftTasks.splice(+rm.dataset.rm, 1); renderDraftTasks(false); }
+  });
+  $('addTaskBtn').addEventListener('click', () => {
+    draftTasks.push({ id: uid(), text: '', status: 'Pending', type: 'Pending Work', env: 'Local' });
+    renderDraftTasks(true);
+  });
+
+  function openPanel(id){
+    editingId = id || null;
+    const t = id ? tickets.find(x => x.id === id) : null;
+    $('panelTitle').textContent = t ? 'Edit ticket ' + t.storyId : 'New ticket';
+    $('saveBtn').textContent = t ? 'Save changes' : 'Save ticket';
+    $('storyId').value = t ? t.storyId : '';
+    $('titleIn').value = t ? t.title : '';
+    $('desc').value = t ? t.description : '';
+    $('branch').value = t ? t.branch : '';
+    draftTasks = t ? t.tasks.map(({ doubts, ...k }) => ({...k, type: taskType(k), env: taskEnv(k)})) : [];
+    draftDoubts = t ? ticketDoubts(t).map(d => ({ ...d, text: String(d.text || ''), who: String(d.who || '') })) : [];
+    renderDraftDoubts(false);
+    initialDeploy = t ? t.deployment : 'Pending';
+    buildDeployRadios(initialDeploy);
+    renderDraftTasks(false);
+    $('storyErr').classList.remove('show');
+    $('titleErr').classList.remove('show');
+    $('overlay').classList.add('show');
+    $('panel').classList.add('show');
+    $('panel').setAttribute('aria-hidden', 'false');
+    setTimeout(() => $('storyId').focus(), 120);
+  }
+  function closePanel(){
+    $('overlay').classList.remove('show');
+    $('panel').classList.remove('show');
+    $('panel').setAttribute('aria-hidden', 'true');
+    editingId = null;
+  }
+
+  $('addBtn').addEventListener('click', () => openPanel());
+  $('closeBtn').addEventListener('click', closePanel);
+  $('cancelBtn').addEventListener('click', closePanel);
+  $('overlay').addEventListener('click', closePanel);
+  document.addEventListener('keydown', e => { if(e.key === 'Escape') closePanel(); });
+
+  $('form').addEventListener('submit', e => {
+    e.preventDefault();
+    const storyId = $('storyId').value.trim();
+    const title = $('titleIn').value.trim();
+    let ok = true;
+
+    const dup = tickets.some(t => t.id !== editingId && t.storyId.toLowerCase() === storyId.toLowerCase());
+    if(!storyId){ $('storyErr').textContent = 'Story ID is required.'; $('storyErr').classList.add('show'); ok = false; }
+    else if(dup){ $('storyErr').textContent = 'A ticket with this Story ID already exists.'; $('storyErr').classList.add('show'); ok = false; }
+    else $('storyErr').classList.remove('show');
+
+    if(!title){ $('titleErr').classList.add('show'); ok = false; } else $('titleErr').classList.remove('show');
+    const deployment = document.querySelector('input[name="deployment"]:checked').value;
+    if(deployment === 'Prod' && pendingDraftCount() > 0) ok = false; // radio is disabled; guard anyway
+    if(!ok) return;
+
+    const data = {
+      storyId, title,
+      description: $('desc').value.trim(),
+      tasks: draftTasks.filter(t => t.text.trim()).map(t => ({ id: t.id, text: t.text.trim(), status: t.status, type: t.type, env: t.env })),
+      doubts: draftDoubts
+        .filter(d => d.text.trim() || d.who.trim())
+        .map(d => ({ id: d.id, text: d.text.trim(), who: d.who.trim(), status: d.status === 'Done' ? 'Done' : 'Pending' })),
+      branch: $('branch').value.trim(),
+      deployment
+    };
+
+    if(editingId){
+      const i = tickets.findIndex(t => t.id === editingId);
+      tickets[i] = { ...tickets[i], ...data };
+    } else {
+      const t = { id: uid(), ...data };
+      tickets.unshift(t);
+      expanded.add(t.id);
+    }
+    save(); render(); closePanel();
+  });
+
+  if(migratedFromBrowser){ dirty = true; }
+  setStatus();
+  render();
+})();
+</script>
+</body>
+</html>
