@@ -36,7 +36,7 @@
   header{display:flex;align-items:center;gap:12px;padding:16px 24px;background:var(--paper-2);border-bottom:2px solid var(--ink);box-shadow:0 2px 0 var(--rule);position:sticky;top:0;z-index:5}
   header h1{font:700 32px/1 var(--title-hand);margin:0;flex:1;letter-spacing:.01em}
   header h1::after{content:"";display:block;width:150px;height:3px;margin-top:4px;background:var(--ink);border-radius:2px 40% 3px 60%;opacity:.8}
-  main{max-width:900px;margin:28px auto;padding:0 16px}
+  main{width:min(1500px,94vw);margin:28px auto;padding:0 16px}
   button{font:inherit;color:inherit;cursor:pointer}
   .icon-btn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:9px 7px 10px 6px;border:1.5px solid var(--ink);background:var(--card);transition:transform .1s,background .1s}
   .icon-btn:hover:not(:disabled){background:var(--paper-2);transform:rotate(-2deg)}
@@ -52,7 +52,14 @@
   .ticket{--st:var(--ink);position:relative;background:var(--card);border:1px solid var(--rule);border-radius:3px 6px 4px 5px;margin-bottom:14px;box-shadow:var(--card-shadow)}
   .ticket::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--st);border-radius:3px 0 0 3px;opacity:.85}
   .st-Pending{--st:var(--c-Pending)}.st-Stg{--st:var(--c-Stg)}.st-Dev{--st:var(--c-Dev)}.st-QA{--st:var(--c-QA)}.st-Prod{--st:var(--c-Prod)}
-  .ticket-head{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 18px}
+  .ticket-head{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 14px}
+  .grip{flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:32px;color:var(--ink-soft);cursor:grab;border-radius:5px}
+  .grip:hover{background:var(--paper-2);color:var(--ink)}
+  .grip:active{cursor:grabbing}
+  .grip svg{fill:currentColor;stroke:none;width:16px;height:16px}
+  .ticket.dragging{opacity:.4}
+  .ticket.drop-before{box-shadow:0 -4px 0 -1px var(--ink),var(--card-shadow)}
+  .ticket.drop-after{box-shadow:0 4px 0 -1px var(--ink),var(--card-shadow)}
   .toggle{flex:1;display:flex;align-items:center;gap:10px;background:none;border:0;text-align:left;padding:4px;min-width:0}
   .chev{transition:transform .15s;flex:none}
   .ticket.open .chev{transform:rotate(90deg)}
@@ -226,6 +233,48 @@
 <script id="ticket-data" type="application/json">
 [
   {
+    "id": "mxnpx5laa1okq",
+    "storyId": "343445",
+    "title": "fedfewf",
+    "description": "",
+    "tasks": [],
+    "doubts": [],
+    "branch": "",
+    "deployment": "Pending"
+  },
+  {
+    "id": "mxniorrcpafha",
+    "storyId": "23432",
+    "title": "dewfe erfcerer",
+    "description": "ifuew jkndkj eorijoij fnckej",
+    "tasks": [
+      {
+        "id": "mxninfj9zk8ed",
+        "text": "cdewknj ceckejn ojivnr vrenjk",
+        "status": "Done",
+        "type": "Pending Work",
+        "env": "Local"
+      },
+      {
+        "id": "mxninw76v0eiy",
+        "text": "dekwjn fceoij werew fwefew",
+        "status": "Pending",
+        "type": "Pending Work",
+        "env": "STG"
+      }
+    ],
+    "doubts": [
+      {
+        "id": "mxnioiigz1tx0",
+        "text": "inijnkn ewjfnewkj knjkejn",
+        "who": "kjnnkj",
+        "status": "Pending"
+      }
+    ],
+    "branch": "3243242",
+    "deployment": "Stg"
+  },
+  {
     "id": "mxmdgt4wztbz7",
     "storyId": "213213",
     "title": "4 pillars",
@@ -262,6 +311,16 @@
         "status": "Done"
       }
     ]
+  },
+  {
+    "id": "mxniqn9uh6yfr",
+    "storyId": "234324",
+    "title": "vrrfer verfer",
+    "description": "ververver",
+    "tasks": [],
+    "doubts": [],
+    "branch": "43334",
+    "deployment": "Prod"
   }
 ]
 </script>
@@ -401,6 +460,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   /* ---------- list rendering ---------- */
+  const gripSvg = '<svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
   const chevSvg = '<svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
   const editSvg = '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>';
   const delSvg  = '<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
@@ -429,6 +489,7 @@
       return `
       <article class="ticket st-${t.deployment} ${open ? 'open' : ''} ${locked ? 'locked' : ''}" data-id="${t.id}">
         <div class="ticket-head">
+          <span class="grip" title="Drag to move" aria-hidden="true">${gripSvg}</span>
           <button class="toggle" data-act="toggle" aria-expanded="${open}">
             ${chevSvg}
             <span class="sid">${esc(t.storyId)}</span>
@@ -451,6 +512,59 @@
       </article>`;
     }).join('');
   }
+
+  /* ---------- drag to reorder (from the grip handle) ---------- */
+  let dragId = null;
+  const clearDropMarks = () => $('list').querySelectorAll('.drop-before,.drop-after')
+    .forEach(el => el.classList.remove('drop-before', 'drop-after'));
+  $('list').addEventListener('mousedown', e => {
+    const grip = e.target.closest('.grip');
+    if(grip) grip.closest('.ticket').draggable = true;
+  });
+  $('list').addEventListener('mouseup', () => {
+    $('list').querySelectorAll('.ticket[draggable="true"]').forEach(el => el.draggable = false);
+  });
+  $('list').addEventListener('dragstart', e => {
+    const card = e.target.closest('.ticket');
+    if(!card || !card.draggable){ e.preventDefault(); return; }
+    dragId = card.dataset.id;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', dragId);
+    requestAnimationFrame(() => card.classList.add('dragging'));
+  });
+  $('list').addEventListener('dragover', e => {
+    if(!dragId) return;
+    const card = e.target.closest('.ticket');
+    if(!card || card.dataset.id === dragId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    const r = card.getBoundingClientRect();
+    const before = e.clientY < r.top + r.height / 2;
+    clearDropMarks();
+    card.classList.add(before ? 'drop-before' : 'drop-after');
+  });
+  $('list').addEventListener('drop', e => {
+    if(!dragId) return;
+    e.preventDefault();
+    const card = e.target.closest('.ticket');
+    const before = card && card.classList.contains('drop-before');
+    const targetId = card && card.dataset.id;
+    clearDropMarks();
+    if(!targetId || targetId === dragId) return;
+    const from = tickets.findIndex(t => t.id === dragId);
+    const [moved] = tickets.splice(from, 1);
+    let to = tickets.findIndex(t => t.id === targetId);
+    if(!before) to += 1;
+    tickets.splice(to, 0, moved);
+    dragId = null;
+    if(to === from) return; // dropped back in the same spot
+    render(); save();
+  });
+  $('list').addEventListener('dragend', () => {
+    dragId = null;
+    clearDropMarks();
+    $('list').querySelectorAll('.ticket').forEach(el => { el.classList.remove('dragging'); el.draggable = false; });
+  });
 
   $('list').addEventListener('click', e => {
     const btn = e.target.closest('[data-act]');
